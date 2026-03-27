@@ -38,6 +38,7 @@ import net.draycia.carbon.common.PlatformScheduler;
 import net.draycia.carbon.common.RawChat;
 import net.draycia.carbon.common.command.Commander;
 import net.draycia.carbon.common.command.ExecutionCoordinatorHolder;
+import net.draycia.carbon.common.integration.Integration;
 import net.draycia.carbon.common.messages.CarbonMessageRenderer;
 import net.draycia.carbon.common.messages.CarbonMessages;
 import net.draycia.carbon.common.users.PlatformUserManager;
@@ -129,6 +130,11 @@ public final class CarbonChatVelocityModule extends CarbonPlatformModule {
         this.bind(Key.class).annotatedWith(RawChat.class).toInstance(Key.key("unused:unused"));
 
         this.configureListeners();
+    }
+
+    @Override
+    protected void configureIntegrations(final Multibinder<Integration> integrations, final Multibinder<Integration.ConfigMeta> configs) {
+        super.configureIntegrations(integrations, configs);
     }
 
     private void configureListeners() {

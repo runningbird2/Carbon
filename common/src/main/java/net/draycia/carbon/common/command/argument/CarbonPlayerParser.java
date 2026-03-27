@@ -29,6 +29,7 @@ import net.draycia.carbon.common.command.exception.ComponentException;
 import net.draycia.carbon.common.messages.CarbonMessages;
 import net.draycia.carbon.common.users.ProfileResolver;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.framework.qual.DefaultQualifier;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.context.CommandInput;
@@ -63,7 +64,11 @@ public final class CarbonPlayerParser implements ArgumentParser.FutureArgumentPa
         final CommandContext<Commander> commandContext,
         final CommandInput commandInput
     ) {
-        final String input = commandInput.readString();
+        final String originalInput = commandInput.remainingInput();
+        final @Nullable String input = readTarget(commandInput);
+        if (input == null || input.isBlank()) {
+            return ArgumentParseResult.failureFuture(new ParseException(originalInput, this.messages));
+        }
         return this.profileResolver.resolveUUID(input, commandContext.isSuggestions()).thenCompose(uuid -> {
             if (uuid == null) {
                 return ArgumentParseResult.failureFuture(new ParseException(input, this.messages));
@@ -85,6 +90,42 @@ public final class CarbonPlayerParser implements ArgumentParser.FutureArgumentPa
     @Override
     public @NonNull ArgumentParser<Commander, CarbonPlayer> parser() {
         return this;
+    }
+
+    private static @Nullable String readTarget(final CommandInput commandInput) {
+        commandInput.skipWhitespace();
+        if (!commandInput.hasRemainingInput()) {
+            return "";
+        }
+
+        final char quote = commandInput.peek();
+        if (quote != '"' && quote != '\'') {
+            return commandInput.readString();
+        }
+
+        commandInput.read(); // Consume the opening quote.
+        final StringBuilder builder = new StringBuilder();
+        boolean escaped = false;
+
+        while (commandInput.hasRemainingInput()) {
+            final char current = commandInput.read();
+            if (escaped) {
+                builder.append(current);
+                escaped = false;
+                continue;
+            }
+            if (current == '\\') {
+                escaped = true;
+                continue;
+            }
+            if (current == quote) {
+                commandInput.skipWhitespace();
+                return builder.toString();
+            }
+            builder.append(current);
+        }
+
+        return null;
     }
 
     public static final class ParseException extends ComponentException {
